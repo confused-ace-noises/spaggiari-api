@@ -1,0 +1,47 @@
+{
+  "items": [
+     {
+       "evtId": 123,
+       "evtCode": "DC",
+       "teacherId": 123,
+       "teacherName": "nome",
+       "homeworkDesc": "",
+       "homeworkDone": true,
+       "expiryDate": "date",
+       "subjectId": 1234,
+       "subjectDesc": "ad",
+       "lastStudentMsg": "",
+       "lastTeacherMsg": "",
+       "newMessages": true,
+       "teacherFiles": [
+          [
+             {
+               "fileId": 123,
+               "fileName": "file",
+               "attachNum": 123,
+               "note": "note"
+             }
+        ]
+       ],
+       "teacherLinks": [
+        [ 
+             {
+               "fileId": 123,
+               "fileName": "<nome-file>",
+               "attachNum": 123,
+               "note": "<note>",
+               "link": "<link>"
+             }
+            ]
+       ],
+      "studentFiles": [
+        {
+               "fileId": 123,
+               "fileName": "file",
+               "attachNum": 123,
+               "note": "g"
+        }
+      ]
+    }
+  ]
+}

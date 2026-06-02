@@ -1,14 +1,27 @@
-use std::{any::Any, ops::{Deref, DerefMut}, sync::Arc, time::Duration};
+use std::{ops::{Deref, DerefMut}, time::Duration};
 
-use bees::{handlers::BaseHandler, net::{Client, net_error::NetError, rate_limiter::RateLimiter}, provided::resources::updating_token::{Token, UpdatingToken}, utils::error::Error};
+use bees::{net::{Client, net_error::NetError, rate_limiter::RateLimiter}, provided::{capabilities::add_headers::AddHeaders, resources::updating_token::{Token, UpdatingToken}}, utils::error::Error};
+use derive_more::{Display, Error, From};
 use serde_json::Value;
 
-use crate::{auth::{Ident, Login}, grades::{GradeCollection, Grades, Json, ParseError}, utils::general::FlattenResult};
+use crate::{auth::{Ident, Login}, students::grades::{GradeCollection, Grades, Json}, utils::general::FlattenResult};
 use bees::provided::resources::constant_res::ConstRes;
 
 pub mod auth;
-pub mod grades;
+pub mod students;
 pub mod utils;
+
+#[derive(Debug, From, Error, Display)]
+pub enum SpgError {
+    #[display("{_0}")]
+    RequestFailed(#[error(source)] NetError),
+
+    #[display("{_0}")]
+    ParseFailed(#[error(source)] serde_json::Error),
+    
+    #[display("Could not find the required field in the json.")]
+    CouldNotFindRequiredField
+}
 
 pub struct Credentials {
     uid: String,
@@ -55,10 +68,10 @@ impl ApiClient {
     /// returns true if it logged in for the first time, and returns false if it updated the token
     async fn _login(&self) -> bool {
         if !self.resource_manager.contains(Self::TKN) {
-            let (starting_token, Ident(ident)) = self.client.run_endpoint::<Login, Result<(Token, Ident), ParseError>>().await.unwrap().unwrap();
+            let (starting_token, Ident(ident)) = self.client.run_endpoint::<Login, Result<(Token, Ident), SpgError>>().await.unwrap().unwrap();
 
 
-            let token = UpdatingToken::<Login, ParseError>::new_start_with(
+            let token = UpdatingToken::<Login, SpgError>::new_start_with(
                 Self::TKN,
                 starting_token,
                 Duration::from_mins(30),
@@ -70,13 +83,13 @@ impl ApiClient {
             true
         } else {
             let token = self.client.resource_manager.get_resource(Self::TKN).expect("did the if stmt just lie to me");
-            let _ = token.downcast_ref::<UpdatingToken<Login, ParseError>>().expect("i already know this is UpdatingToken<Login>").force_update().await;
+            let _ = token.downcast_ref::<UpdatingToken<Login, SpgError>>().expect("i already know this is UpdatingToken<Login>").force_update().await;
             false
         }
     }
 
-    pub async fn grades(&self) -> Result<Result<GradeCollection, ParseError>, Error> {
-        self.client.run_endpoint::<Grades, Result<GradeCollection, ParseError>>().await
+    pub async fn grades(&self) -> Result<Result<GradeCollection, SpgError>, Error> {
+        self.client.run_endpoint::<Grades, Result<GradeCollection, SpgError>>().await
     }
 
     pub async fn grades_verbatim(&self) -> Result<Value, Error> {
@@ -96,4 +109,23 @@ impl DerefMut for ApiClient {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.client
     }
+}
+
+pub fn universal_headers() -> AddHeaders {
+    AddHeaders(vec![
+        ("Content-Type".into(), "application/json".into()),
+        ("User-Agent".into(), "CVVS/std/4.1.7 Android/10".into()), // fake being a phone
+        ("Z-Dev-ApiKey".into(), "Tg1NWEwNGIgIC0K".into()), // static key to access the API
+        ("ContentsDiary-Type".into(), "application/json".into()),
+    ])
+}
+
+pub fn headers_token() -> AddHeaders {
+    AddHeaders(vec![
+        ("Content-Type".into(), "application/json".into()),
+        ("User-Agent".into(), "CVVS/std/4.1.7 Android/10".into()), // fake being a phone
+        ("Z-Dev-ApiKey".into(), "Tg1NWEwNGIgIC0K".into()), // static key to access the API
+        ("ContentsDiary-Type".into(), "application/json".into()),
+        ("Z-Auth-Token".into(), "<token>".into()), // authentication token
+    ])
 }
